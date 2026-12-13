@@ -1,9 +1,6 @@
 -- ====================================================================
 -- REDZ LIB
 -- ====================================================================
-local MyLibrary = -- ====================================================================
--- REDZ LIB
--- ====================================================================
 local MyLibrary = loadstring(game:HttpGet("https://raw.githubusercontent.com/sagazxofertas/Librarys/refs/heads/main/Redz%20Lib%20by%20redz999%20mod%20by%20SAGAZx.lua"))()
 
 local Window = MyLibrary:MakeWindow({
