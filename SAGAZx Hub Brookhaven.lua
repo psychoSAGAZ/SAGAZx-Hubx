@@ -1,4 +1,3 @@
-
 ----------------------------------------------------------------------------------------------------------------
 -----------------------------------------Aba Redz Lib-----------------------------------------------------
 ----------------------------------------------------------------------------------------------------------------
@@ -1790,104 +1789,118 @@ Tab3:AddButton({
         -----------------------------------------------------------
         -- 📦 BRING: PROP
         -----------------------------------------------------------
-        elseif selectedMethod == "prop" then
-            task.spawn(function()
-                local targetPlayer = Players:FindFirstChild(selectedPlayer)
-                if not targetPlayer then return end
+elseif selectedMethod == "prop" then
+    task.spawn(function()
+        local targetPlayer = Players:FindFirstChild(selectedPlayer)
+        if not targetPlayer then return end
 
-                local function ClearTools()
-                    pcall(function()
-                        Remotes:FindFirstChild("1Clea1rTool1s"):FireServer("ClearAllTools")
-                        Remotes:FindFirstChild("1Clea1rTool1s"):FireServer("ClearAllProps")
-                    end)
-                end
+        -- Remote global que substitui o antigo SetCurrentCFrame por prop
+        local propRemote = ReplicatedStorage
+            :WaitForChild("Remotes")
+            :WaitForChild("PropEditable_Request")
 
-                local function GetMyProps()
-                    local props = {}
-                    local workspaceCom = Workspace:FindFirstChild("WorkspaceCom")
-                    if not workspaceCom then return props end
-                    for _, folder in ipairs(workspaceCom:GetChildren()) do
-                        for _, prop in ipairs(folder:GetChildren()) do
-                            if prop.Name:find("Prop" .. LocalPlayer.Name) and prop:FindFirstChild("SetCurrentCFrame") then
-                                table.insert(props, prop)
-                            end
-                        end
-                    end
-                    return props
-                end
-
-                local function TeleportProps(cf)
-                    for _, prop in ipairs(GetMyProps()) do
-                        task.spawn(function()
-                            pcall(function() prop.SetCurrentCFrame:InvokeServer(cf) end)
-                        end)
-                    end
-                end
-
-                ClearTools()
-                task.wait(0.15)
-                local char = LocalPlayer.Character
-                if not char then return end
-                local hrp      = char:WaitForChild("HumanoidRootPart")
-                local humanoid = char:WaitForChild("Humanoid")
-
-                local toolName = objConfig and objConfig.RemoteName or "PropMaker"
-                local propName = objConfig and objConfig.PropName or "FurnitureBleachers"
-                local propCategory = objConfig and objConfig.PropCategory or "Furniture"
-
-                Remotes:FindFirstChild("1Too1l"):InvokeServer("PickingTools", toolName)
-                local tool = LocalPlayer.Backpack:WaitForChild(toolName, 5)
-                if tool then
-                    humanoid:EquipTool(tool)
-                    task.wait(0.25)
-                    pcall(function()
-                        Remotes:FindFirstChild("1Clea1rTool1s"):FireServer("RequestingPropName", propName, propCategory)
-                    end)
-                    task.wait(0.4)
-                    local toolRemote = tool:FindFirstChild("Tool_PropMake")
-                    if toolRemote then
-                        pcall(function()
-                            toolRemote:FireServer(Workspace.Model.Street.Street, hrp.Position + Vector3.new(0, -15, 0))
-                        end)
-                    end
-                    VirtualUser:Button1Down(Vector2.new(0, 500), Workspace.CurrentCamera.CFrame)
-                    task.wait(0.1)
-                    VirtualUser:Button1Up(Vector2.new(0, 500), Workspace.CurrentCamera.CFrame)
-                end
-
-                local wasSitting  = false
-                local liftOffset  = -10
-
-                local connection
-                local startTime = tick()
-
-                connection = RunService.Heartbeat:Connect(function()
-                    local c = targetPlayer.Character
-                    local r = c and c:FindFirstChild("HumanoidRootPart")
-                    local h = c and c:FindFirstChild("Humanoid")
-
-                    if not r or not h or (tick() - startTime > 12) then
-                        if connection then connection:Disconnect() end
-                        ClearTools()
-                        return
-                    end
-
-                    if h.Sit then
-                        if not wasSitting then
-                            wasSitting = true
-                            TeleportProps(LocalPlayer.Character and LocalPlayer.Character.HumanoidRootPart.CFrame + Vector3.new(0, 3, 3) or r.CFrame)
-                            task.wait(0.35)
-                            if connection then connection:Disconnect() end
-                            ClearTools()
-                        end
-                    else
-                        wasSitting = false
-                        liftOffset = liftOffset + 0.5
-                        if liftOffset > 2 then liftOffset = -10 end
-                        TeleportProps(r.CFrame * CFrame.new(0, liftOffset, 0))
-                    end
-                end)
+        local function ClearTools()
+            pcall(function()
+                Remotes:FindFirstChild("1Clea1rTool1s"):FireServer("ClearAllTools")
+                Remotes:FindFirstChild("1Clea1rTool1s"):FireServer("ClearAllProps")
             end)
+        end
+
+        local function GetMyProps()
+            local props = {}
+            local workspaceCom = Workspace:FindFirstChild("WorkspaceCom")
+            if not workspaceCom then return props end
+            for _, folder in ipairs(workspaceCom:GetChildren()) do
+                for _, prop in ipairs(folder:GetChildren()) do
+                    -- Antes: exigia prop:FindFirstChild("SetCurrentCFrame").
+                    -- Agora: filtra só pelo nome do Model.
+                    if prop.Name:find("Prop" .. LocalPlayer.Name, 1, true) then
+                        table.insert(props, prop)
+                    end
+                end
+            end
+            return props
+        end
+
+        local function TeleportProps(cf)
+            if not propRemote then return end
+            for _, prop in ipairs(GetMyProps()) do
+                if prop and prop.Parent then
+                    task.spawn(function()
+                        -- Antes: prop.SetCurrentCFrame:InvokeServer(cf)
+                        -- Agora: PropEditable_Request:InvokeServer("SetCurrentCFrame", prop, cf)
+                        pcall(function()
+                            propRemote:InvokeServer("SetCurrentCFrame", prop, cf)
+                        end)
+                    end)
+                end
+            end
+        end
+
+        ClearTools()
+        task.wait(0.15)
+        local char = LocalPlayer.Character
+        if not char then return end
+        local hrp      = char:WaitForChild("HumanoidRootPart")
+        local humanoid = char:WaitForChild("Humanoid")
+
+        local toolName = objConfig and objConfig.RemoteName or "PropMaker"
+        local propName = objConfig and objConfig.PropName or "FurnitureBleachers"
+        local propCategory = objConfig and objConfig.PropCategory or "Furniture"
+
+        Remotes:FindFirstChild("1Too1l"):InvokeServer("PickingTools", toolName)
+        local tool = LocalPlayer.Backpack:WaitForChild(toolName, 5)
+        if tool then
+            humanoid:EquipTool(tool)
+            task.wait(0.25)
+            pcall(function()
+                Remotes:FindFirstChild("1Clea1rTool1s"):FireServer("RequestingPropName", propName, propCategory)
+            end)
+            task.wait(0.4)
+            local toolRemote = tool:FindFirstChild("Tool_PropMake")
+            if toolRemote then
+                pcall(function()
+                    toolRemote:FireServer(Workspace.Model.Street.Street, hrp.Position + Vector3.new(0, -15, 0))
+                end)
+            end
+            VirtualUser:Button1Down(Vector2.new(0, 500), Workspace.CurrentCamera.CFrame)
+            task.wait(0.1)
+            VirtualUser:Button1Up(Vector2.new(0, 500), Workspace.CurrentCamera.CFrame)
+        end
+
+        local wasSitting  = false
+        local liftOffset  = -10
+
+        local connection
+        local startTime = tick()
+
+        connection = RunService.Heartbeat:Connect(function()
+            local c = targetPlayer.Character
+            local r = c and c:FindFirstChild("HumanoidRootPart")
+            local h = c and c:FindFirstChild("Humanoid")
+
+            if not r or not h or (tick() - startTime > 12) then
+                if connection then connection:Disconnect() end
+                ClearTools()
+                return
+            end
+
+            if h.Sit then
+                if not wasSitting then
+                    wasSitting = true
+                    TeleportProps(LocalPlayer.Character and LocalPlayer.Character.HumanoidRootPart.CFrame + Vector3.new(0, 3, 3) or r.CFrame)
+                    task.wait(0.35)
+                    if connection then connection:Disconnect() end
+                    ClearTools()
+                end
+            else
+                wasSitting = false
+                liftOffset = liftOffset + 0.5
+                if liftOffset > 2 then liftOffset = -10 end
+                TeleportProps(r.CFrame * CFrame.new(0, liftOffset, 0))
+            end
+        end)
+    end)
 
         -----------------------------------------------------------
         -- ⚽ BRING: BOLA
@@ -2083,105 +2096,119 @@ Tab3:AddButton({
         -----------------------------------------------------------
         -- 📦 KILL: PROP
         -----------------------------------------------------------
-        elseif selectedMethod == "prop" then
-            task.spawn(function()
-                local targetPlayer = Players:FindFirstChild(selectedPlayer)
-                if not targetPlayer then return end
+elseif selectedMethod == "prop" then
+    task.spawn(function()
+        local targetPlayer = Players:FindFirstChild(selectedPlayer)
+        if not targetPlayer then return end
 
-                local function ClearTools()
-                    pcall(function()
-                        Remotes:FindFirstChild("1Clea1rTool1s"):FireServer("ClearAllTools")
-                        Remotes:FindFirstChild("1Clea1rTool1s"):FireServer("ClearAllProps")
-                    end)
-                end
+        -- Remote global que substitui o antigo SetCurrentCFrame por prop
+        local propRemote = ReplicatedStorage
+            :WaitForChild("Remotes")
+            :WaitForChild("PropEditable_Request")
 
-                local function GetMyProps()
-                    local props = {}
-                    local workspaceCom = Workspace:FindFirstChild("WorkspaceCom")
-                    if not workspaceCom then return props end
-                    for _, folder in ipairs(workspaceCom:GetChildren()) do
-                        for _, prop in ipairs(folder:GetChildren()) do
-                            if prop.Name:find("Prop" .. LocalPlayer.Name) and prop:FindFirstChild("SetCurrentCFrame") then
-                                table.insert(props, prop)
-                            end
-                        end
-                    end
-                    return props
-                end
-
-                local function TeleportProps(cf)
-                    for _, prop in ipairs(GetMyProps()) do
-                        task.spawn(function()
-                            pcall(function() prop.SetCurrentCFrame:InvokeServer(cf) end)
-                        end)
-                    end
-                end
-
-                ClearTools()
-                task.wait(0.15)
-                local char = LocalPlayer.Character
-                if not char then return end
-                local hrp      = char:WaitForChild("HumanoidRootPart")
-                local humanoid = char:WaitForChild("Humanoid")
-
-                local toolName = objConfig and objConfig.RemoteName or "PropMaker"
-                local propName = objConfig and objConfig.PropName or "FurnitureBleachers"
-                local propCategory = objConfig and objConfig.PropCategory or "Furniture"
-
-                Remotes:FindFirstChild("1Too1l"):InvokeServer("PickingTools", toolName)
-                local tool = LocalPlayer.Backpack:WaitForChild(toolName, 5)
-                if tool then
-                    humanoid:EquipTool(tool)
-                    task.wait(0.25)
-                    pcall(function()
-                        Remotes:FindFirstChild("1Clea1rTool1s"):FireServer("RequestingPropName", propName, propCategory)
-                    end)
-                    task.wait(0.4)
-                    local toolRemote = tool:FindFirstChild("Tool_PropMake")
-                    if toolRemote then
-                        pcall(function()
-                            toolRemote:FireServer(Workspace.Model.Street.Street, hrp.Position + Vector3.new(0, -15, 0))
-                        end)
-                    end
-                    VirtualUser:Button1Down(Vector2.new(0, 500), Workspace.CurrentCamera.CFrame)
-                    task.wait(0.1)
-                    VirtualUser:Button1Up(Vector2.new(0, 500), Workspace.CurrentCamera.CFrame)
-                end
-
-                local wasSitting  = false
-                local liftOffset  = -10
-                local destinationCF = CFrame.new(216, -1338, -477)
-
-                local connection
-                local startTime = tick()
-
-                connection = RunService.Heartbeat:Connect(function()
-                    local c = targetPlayer.Character
-                    local r = c and c:FindFirstChild("HumanoidRootPart")
-                    local h = c and c:FindFirstChild("Humanoid")
-
-                    if not r or not h or (tick() - startTime > 12) then
-                        if connection then connection:Disconnect() end
-                        ClearTools()
-                        return
-                    end
-
-                    if h.Sit then
-                        if not wasSitting then
-                            wasSitting = true
-                            TeleportProps(destinationCF)
-                            task.wait(0.35)
-                            if connection then connection:Disconnect() end
-                            ClearTools()
-                        end
-                    else
-                        wasSitting = false
-                        liftOffset = liftOffset + 0.5
-                        if liftOffset > 2 then liftOffset = -10 end
-                        TeleportProps(r.CFrame * CFrame.new(0, liftOffset, 0))
-                    end
-                end)
+        local function ClearTools()
+            pcall(function()
+                Remotes:FindFirstChild("1Clea1rTool1s"):FireServer("ClearAllTools")
+                Remotes:FindFirstChild("1Clea1rTool1s"):FireServer("ClearAllProps")
             end)
+        end
+
+        local function GetMyProps()
+            local props = {}
+            local workspaceCom = Workspace:FindFirstChild("WorkspaceCom")
+            if not workspaceCom then return props end
+            for _, folder in ipairs(workspaceCom:GetChildren()) do
+                for _, prop in ipairs(folder:GetChildren()) do
+                    -- Antes: exigia prop:FindFirstChild("SetCurrentCFrame").
+                    -- Agora: filtra só pelo nome do Model.
+                    if prop.Name:find("Prop" .. LocalPlayer.Name, 1, true) then
+                        table.insert(props, prop)
+                    end
+                end
+            end
+            return props
+        end
+
+        local function TeleportProps(cf)
+            if not propRemote then return end
+            for _, prop in ipairs(GetMyProps()) do
+                if prop and prop.Parent then
+                    task.spawn(function()
+                        -- Antes: prop.SetCurrentCFrame:InvokeServer(cf)
+                        -- Agora: PropEditable_Request:InvokeServer("SetCurrentCFrame", prop, cf)
+                        pcall(function()
+                            propRemote:InvokeServer("SetCurrentCFrame", prop, cf)
+                        end)
+                    end)
+                end
+            end
+        end
+
+        ClearTools()
+        task.wait(0.15)
+        local char = LocalPlayer.Character
+        if not char then return end
+        local hrp      = char:WaitForChild("HumanoidRootPart")
+        local humanoid = char:WaitForChild("Humanoid")
+
+        local toolName = objConfig and objConfig.RemoteName or "PropMaker"
+        local propName = objConfig and objConfig.PropName or "FurnitureBleachers"
+        local propCategory = objConfig and objConfig.PropCategory or "Furniture"
+
+        Remotes:FindFirstChild("1Too1l"):InvokeServer("PickingTools", toolName)
+        local tool = LocalPlayer.Backpack:WaitForChild(toolName, 5)
+        if tool then
+            humanoid:EquipTool(tool)
+            task.wait(0.25)
+            pcall(function()
+                Remotes:FindFirstChild("1Clea1rTool1s"):FireServer("RequestingPropName", propName, propCategory)
+            end)
+            task.wait(0.4)
+            local toolRemote = tool:FindFirstChild("Tool_PropMake")
+            if toolRemote then
+                pcall(function()
+                    toolRemote:FireServer(Workspace.Model.Street.Street, hrp.Position + Vector3.new(0, -15, 0))
+                end)
+            end
+            VirtualUser:Button1Down(Vector2.new(0, 500), Workspace.CurrentCamera.CFrame)
+            task.wait(0.1)
+            VirtualUser:Button1Up(Vector2.new(0, 500), Workspace.CurrentCamera.CFrame)
+        end
+
+        local wasSitting  = false
+        local liftOffset  = -10
+        local destinationCF = CFrame.new(216, -1338, -477)
+
+        local connection
+        local startTime = tick()
+
+        connection = RunService.Heartbeat:Connect(function()
+            local c = targetPlayer.Character
+            local r = c and c:FindFirstChild("HumanoidRootPart")
+            local h = c and c:FindFirstChild("Humanoid")
+
+            if not r or not h or (tick() - startTime > 12) then
+                if connection then connection:Disconnect() end
+                ClearTools()
+                return
+            end
+
+            if h.Sit then
+                if not wasSitting then
+                    wasSitting = true
+                    TeleportProps(destinationCF)
+                    task.wait(0.35)
+                    if connection then connection:Disconnect() end
+                    ClearTools()
+                end
+            else
+                wasSitting = false
+                liftOffset = liftOffset + 0.5
+                if liftOffset > 2 then liftOffset = -10 end
+                TeleportProps(r.CFrame * CFrame.new(0, liftOffset, 0))
+            end
+        end)
+    end)
 
         -----------------------------------------------------------
         -- ⚽ KILL: BOLA
@@ -2364,105 +2391,119 @@ Tab3:AddButton({
         -----------------------------------------------------------
         -- 📦 JAILBREAK: PROP
         -----------------------------------------------------------
-        elseif selectedMethod == "prop" then
-            task.spawn(function()
-                local targetPlayer = Players:FindFirstChild(selectedPlayer)
-                if not targetPlayer then return end
+elseif selectedMethod == "prop" then
+    task.spawn(function()
+        local targetPlayer = Players:FindFirstChild(selectedPlayer)
+        if not targetPlayer then return end
 
-                local function ClearTools()
-                    pcall(function()
-                        Remotes:FindFirstChild("1Clea1rTool1s"):FireServer("ClearAllTools")
-                        Remotes:FindFirstChild("1Clea1rTool1s"):FireServer("ClearAllProps")
-                    end)
-                end
+        -- Remote global que substitui o antigo SetCurrentCFrame por prop
+        local propRemote = ReplicatedStorage
+            :WaitForChild("Remotes")
+            :WaitForChild("PropEditable_Request")
 
-                local function GetMyProps()
-                    local props = {}
-                    local workspaceCom = Workspace:FindFirstChild("WorkspaceCom")
-                    if not workspaceCom then return props end
-                    for _, folder in ipairs(workspaceCom:GetChildren()) do
-                        for _, prop in ipairs(folder:GetChildren()) do
-                            if prop.Name:find("Prop" .. LocalPlayer.Name) and prop:FindFirstChild("SetCurrentCFrame") then
-                                table.insert(props, prop)
-                            end
-                        end
-                    end
-                    return props
-                end
-
-                local function TeleportProps(cf)
-                    for _, prop in ipairs(GetMyProps()) do
-                        task.spawn(function()
-                            pcall(function() prop.SetCurrentCFrame:InvokeServer(cf) end)
-                        end)
-                    end
-                end
-
-                ClearTools()
-                task.wait(0.15)
-                local char = LocalPlayer.Character
-                if not char then return end
-                local hrp      = char:WaitForChild("HumanoidRootPart")
-                local humanoid = char:WaitForChild("Humanoid")
-
-                local toolName = objConfig.RemoteName or "PropMaker"
-                local propName = objConfig.PropName or "FurnitureBleachers"
-                local propCategory = objConfig.PropCategory or "Furniture"
-
-                Remotes:FindFirstChild("1Too1l"):InvokeServer("PickingTools", toolName)
-                local tool = LocalPlayer.Backpack:WaitForChild(toolName, 5)
-                if tool then
-                    humanoid:EquipTool(tool)
-                    task.wait(0.25)
-                    pcall(function()
-                        Remotes:FindFirstChild("1Clea1rTool1s"):FireServer("RequestingPropName", propName, propCategory)
-                    end)
-                    task.wait(0.4)
-                    local toolRemote = tool:FindFirstChild("Tool_PropMake")
-                    if toolRemote then
-                        pcall(function()
-                            toolRemote:FireServer(Workspace.Model.Street.Street, hrp.Position + Vector3.new(0, -15, 0))
-                        end)
-                    end
-                    VirtualUser:Button1Down(Vector2.new(0, 500), Workspace.CurrentCamera.CFrame)
-                    task.wait(0.1)
-                    VirtualUser:Button1Up(Vector2.new(0, 500), Workspace.CurrentCamera.CFrame)
-                end
-
-                local wasSitting  = false
-                local liftOffset  = -10
-                local jailCF = CFrame.new(targetPosition)
-
-                local connection
-                local startTime = tick()
-
-                connection = RunService.Heartbeat:Connect(function()
-                    local c = targetPlayer.Character
-                    local r = c and c:FindFirstChild("HumanoidRootPart")
-                    local h = c and c:FindFirstChild("Humanoid")
-
-                    if not r or not h or (tick() - startTime > 12) then
-                        if connection then connection:Disconnect() end
-                        ClearTools()
-                        return
-                    end
-
-                    if h.Sit then
-                        if not wasSitting then
-                            wasSitting = true
-                            TeleportProps(jailCF)
-                            task.wait(0.35)
-                            if connection then connection:Disconnect() end
-                            ClearTools()
-                        end
-                    else
-                        wasSitting = false
-                        liftOffset = liftOffset + 0.5
-                        if liftOffset > 2 then liftOffset = -10 end
-                        TeleportProps(r.CFrame * CFrame.new(0, liftOffset, 0))
-                    end
-                end)
+        local function ClearTools()
+            pcall(function()
+                Remotes:FindFirstChild("1Clea1rTool1s"):FireServer("ClearAllTools")
+                Remotes:FindFirstChild("1Clea1rTool1s"):FireServer("ClearAllProps")
             end)
+        end
+
+        local function GetMyProps()
+            local props = {}
+            local workspaceCom = Workspace:FindFirstChild("WorkspaceCom")
+            if not workspaceCom then return props end
+            for _, folder in ipairs(workspaceCom:GetChildren()) do
+                for _, prop in ipairs(folder:GetChildren()) do
+                    -- Antes: exigia prop:FindFirstChild("SetCurrentCFrame").
+                    -- Agora: filtra só pelo nome do Model.
+                    if prop.Name:find("Prop" .. LocalPlayer.Name, 1, true) then
+                        table.insert(props, prop)
+                    end
+                end
+            end
+            return props
+        end
+
+        local function TeleportProps(cf)
+            if not propRemote then return end
+            for _, prop in ipairs(GetMyProps()) do
+                if prop and prop.Parent then
+                    task.spawn(function()
+                        -- Antes: prop.SetCurrentCFrame:InvokeServer(cf)
+                        -- Agora: PropEditable_Request:InvokeServer("SetCurrentCFrame", prop, cf)
+                        pcall(function()
+                            propRemote:InvokeServer("SetCurrentCFrame", prop, cf)
+                        end)
+                    end)
+                end
+            end
+        end
+
+        ClearTools()
+        task.wait(0.15)
+        local char = LocalPlayer.Character
+        if not char then return end
+        local hrp      = char:WaitForChild("HumanoidRootPart")
+        local humanoid = char:WaitForChild("Humanoid")
+
+        local toolName = objConfig.RemoteName or "PropMaker"
+        local propName = objConfig.PropName or "FurnitureBleachers"
+        local propCategory = objConfig.PropCategory or "Furniture"
+
+        Remotes:FindFirstChild("1Too1l"):InvokeServer("PickingTools", toolName)
+        local tool = LocalPlayer.Backpack:WaitForChild(toolName, 5)
+        if tool then
+            humanoid:EquipTool(tool)
+            task.wait(0.25)
+            pcall(function()
+                Remotes:FindFirstChild("1Clea1rTool1s"):FireServer("RequestingPropName", propName, propCategory)
+            end)
+            task.wait(0.4)
+            local toolRemote = tool:FindFirstChild("Tool_PropMake")
+            if toolRemote then
+                pcall(function()
+                    toolRemote:FireServer(Workspace.Model.Street.Street, hrp.Position + Vector3.new(0, -15, 0))
+                end)
+            end
+            VirtualUser:Button1Down(Vector2.new(0, 500), Workspace.CurrentCamera.CFrame)
+            task.wait(0.1)
+            VirtualUser:Button1Up(Vector2.new(0, 500), Workspace.CurrentCamera.CFrame)
+        end
+
+        local wasSitting  = false
+        local liftOffset  = -10
+        local jailCF = CFrame.new(targetPosition)
+
+        local connection
+        local startTime = tick()
+
+        connection = RunService.Heartbeat:Connect(function()
+            local c = targetPlayer.Character
+            local r = c and c:FindFirstChild("HumanoidRootPart")
+            local h = c and c:FindFirstChild("Humanoid")
+
+            if not r or not h or (tick() - startTime > 12) then
+                if connection then connection:Disconnect() end
+                ClearTools()
+                return
+            end
+
+            if h.Sit then
+                if not wasSitting then
+                    wasSitting = true
+                    TeleportProps(jailCF)
+                    task.wait(0.35)
+                    if connection then connection:Disconnect() end
+                    ClearTools()
+                end
+            else
+                wasSitting = false
+                liftOffset = liftOffset + 0.5
+                if liftOffset > 2 then liftOffset = -10 end
+                TeleportProps(r.CFrame * CFrame.new(0, liftOffset, 0))
+            end
+        end)
+    end)
 
         -----------------------------------------------------------
         -- ⚽ JAILBREAK: BOLA
@@ -2686,6 +2727,31 @@ Tab3:AddButton({
                             local hrp      = char:WaitForChild("HumanoidRootPart")
                             local humanoid = char:WaitForChild("Humanoid")
 
+                            -- Remote global que substitui o antigo SetCurrentCFrame por prop
+                            local propRemote = ReplicatedStorage
+                                :WaitForChild("Remotes")
+                                :WaitForChild("PropEditable_Request")
+
+                            local function teleportAll(cf)
+                                if not propRemote then return end
+                                local wCom = Workspace:FindFirstChild("WorkspaceCom")
+                                if not wCom then return end
+                                for _, f in ipairs(wCom:GetChildren()) do
+                                    for _, prop in ipairs(f:GetChildren()) do
+                                        -- Antes: exigia prop:FindFirstChild("SetCurrentCFrame")
+                                        -- Agora: filtra só pelo nome + checa se ainda está no mundo
+                                        if prop.Name:find("Prop" .. LocalPlayer.Name, 1, true)
+                                            and prop.Parent then
+                                            pcall(function()
+                                                -- Antes: prop.SetCurrentCFrame:InvokeServer(cf)
+                                                -- Agora: PropEditable_Request:InvokeServer("SetCurrentCFrame", prop, cf)
+                                                propRemote:InvokeServer("SetCurrentCFrame", prop, cf)
+                                            end)
+                                        end
+                                    end
+                                end
+                            end
+
                             local toolName = objConfig and objConfig.RemoteName or "PropMaker"
                             local propName = objConfig and objConfig.PropName or "FurnitureBleachers"
                             local propCategory = objConfig and objConfig.PropCategory or "Furniture"
@@ -2725,16 +2791,7 @@ Tab3:AddButton({
                                 if h.Sit then
                                     if not wasSitting then
                                         wasSitting = true
-                                        local wCom = Workspace:FindFirstChild("WorkspaceCom")
-                                        if wCom then
-                                            for _, f in ipairs(wCom:GetChildren()) do
-                                                for _, prop in ipairs(f:GetChildren()) do
-                                                    if prop.Name:find("Prop" .. LocalPlayer.Name) and prop:FindFirstChild("SetCurrentCFrame") then
-                                                        pcall(function() prop.SetCurrentCFrame:InvokeServer(destinationCF) end)
-                                                    end
-                                                end
-                                            end
-                                        end
+                                        teleportAll(destinationCF)
                                         task.wait(0.35)
                                         pcall(function()
                                             Remotes:FindFirstChild("1Clea1rTool1s"):FireServer("ClearAllTools")
@@ -2746,16 +2803,7 @@ Tab3:AddButton({
                                     wasSitting = false
                                     liftOffset = liftOffset + 0.5
                                     if liftOffset > 2 then liftOffset = -10 end
-                                    local wCom = Workspace:FindFirstChild("WorkspaceCom")
-                                    if wCom then
-                                        for _, f in ipairs(wCom:GetChildren()) do
-                                            for _, prop in ipairs(f:GetChildren()) do
-                                                if prop.Name:find("Prop" .. LocalPlayer.Name) and prop:FindFirstChild("SetCurrentCFrame") then
-                                                    pcall(function() prop.SetCurrentCFrame:InvokeServer(r.CFrame * CFrame.new(0, liftOffset, 0)) end)
-                                                end
-                                            end
-                                        end
-                                    end
+                                    teleportAll(r.CFrame * CFrame.new(0, liftOffset, 0))
                                 end
                             end
                         end
@@ -3456,9 +3504,9 @@ local LocalPlayer       = Players.LocalPlayer
 -- 🧬 TABELA GLOBAL DE CORPOS
 --==============================================================
 local BODY_CODES = {
-    ["Corpo Normal"]          = "BH-AE-dadae54257b049ebaa3f5a85ead94606",
-    ["Corpo Normal Esticado"] = "BH-AE-17caa13b16994c1fa67326bab442c651",
-    ["Corpo Alto Fino"]       = "BH-AE-c2a3e3b1b4c04f0e8aeaa521ef047664"
+    ["Corpo Normal"]          = "BH-AE-53a20ace4f5d4fab823540560b43b828",
+    ["Corpo Normal Esticado"] = "BH-AE-3d9449e076a94039b92cf7392b357a6b",
+    ["Corpo Alto Fino"]       = "BH-AE-114e8bd7d9bd4eae8d3e542f140c95af"
 }
 
 local BODY_OPTIONS = { "Corpo Normal", "Corpo Normal Esticado", "Corpo Alto Fino" }
@@ -7803,13 +7851,22 @@ local lastScan = 0
 local busy = setmetatable({}, { __mode = "k" })
 local rtt = 0.1 -- latência média medida (segundos)
 
+-- Remote global que substitui o antigo SetCurrentCFrame por prop.
+-- Formato da chamada:
+--   PropEditable_Request:InvokeServer("SetCurrentCFrame", propModel, cf)
+local propRemote = game:GetService("ReplicatedStorage")
+    :WaitForChild("Remotes")
+    :WaitForChild("PropEditable_Request")
+
 local function scanProps()
     local list = {}
     local root = workspace:FindFirstChild("WorkspaceCom") or workspace
     local agName = "PropsAg_" .. LocalPlayer.Name
     local propName = "Prop" .. LocalPlayer.Name
     for _, d in ipairs(root:GetDescendants()) do
-        if d:IsA("Model") and d:FindFirstChild("SetCurrentCFrame")
+        -- Antes exigia d:FindFirstChild("SetCurrentCFrame").
+        -- Agora o remote é global, então filtramos só pelo Model + nome.
+        if d:IsA("Model")
             and (d.Name == agName or d.Name:find(propName, 1, true)) then
             list[#list + 1] = d
         end
@@ -7927,8 +7984,9 @@ local conn = RunService.Heartbeat:Connect(function(dt)
 
     for _, g in ipairs(groups) do
         local prop = g.prop
-        local remote = prop.Parent and prop:FindFirstChild("SetCurrentCFrame")
-        if remote and not busy[prop] then
+        -- Antes: local remote = prop.Parent and prop:FindFirstChild("SetCurrentCFrame")
+        -- Agora: remote global + checa se o prop ainda existe
+        if propRemote and prop.Parent and not busy[prop] then
             local n, i = g.total, g.index
 
             local frame = CFrame.Angles(0, g.yaw, 0)
@@ -7966,7 +8024,11 @@ local conn = RunService.Heartbeat:Connect(function(dt)
             busy[prop] = true
             task.spawn(function()
                 local t0 = os.clock()
-                pcall(function() remote:InvokeServer(cf) end)
+                -- Antes: remote:InvokeServer(cf)
+                -- Agora: PropEditable_Request:InvokeServer("SetCurrentCFrame", prop, cf)
+                pcall(function()
+                    propRemote:InvokeServer("SetCurrentCFrame", prop, cf)
+                end)
                 rtt = rtt * 0.85 + (os.clock() - t0) * 0.15
                 busy[prop] = false
             end)
@@ -8068,16 +8130,25 @@ end
 
 local function round4(n) return math.floor(n * 10000 + 0.5) / 10000 end
 
--- COR: aplica a cor no prop (remote do próprio prop, ou o SetColor do jogo)
+-- remote novo para mover os props
+local function setPropCF(prop, cf)
+    local remotes = ReplicatedStorage:FindFirstChild("Remotes")
+    local remote = remotes and remotes:FindFirstChild("PropEditable_Request")
+    if not remote then return false end
+    return pcall(function()
+        remote:InvokeServer("SetCurrentCFrame", prop, cf)
+    end)
+end
+
+-- COR: aplica a cor no prop (remote novo, ou o SetColor do jogo)
 local function paintProp(prop, color)
-    local r = prop:FindFirstChild("ChangePropColor")
-    if r then
-        if r:IsA("RemoteFunction") then
-            pcall(function() r:InvokeServer(color) end)
-        else
-            pcall(function() r:FireServer(color) end)
-        end
-        return true
+    local remotes = ReplicatedStorage:FindFirstChild("Remotes")
+    local remote = remotes and remotes:FindFirstChild("PropEditable_Request")
+    if remote then
+        local ok = pcall(function()
+            remote:InvokeServer("ChangePropColor", prop, color)
+        end)
+        if ok then return true end
     end
 
     local pg = player:FindFirstChild("PlayerGui")
@@ -8211,9 +8282,8 @@ local function spawnAndCapture(tool, char, hrp)
 
     local captured
     local conn = rootWorkspace.DescendantAdded:Connect(function(d)
-        if not captured and d.Name == "SetCurrentCFrame" and d.Parent
-            and (d.Parent.Name == PROP_AG or d.Parent.Name == PROP_MODEL) then
-            captured = d.Parent
+        if not captured and (d.Name == PROP_AG or d.Name == PROP_MODEL) then
+            captured = d
         end
     end)
 
@@ -8297,14 +8367,16 @@ local function loadBuild(buildName, inFront, clearProps)
 
             local prop = spawnAndCapture(tool, char, hrp)
             if prop then
-                local setCF = prop:FindFirstChild("SetCurrentCFrame")
-                if setCF and pcall(function() setCF:InvokeServer(finalCFs[i]) end) then
+                if setPropCF(prop, finalCFs[i]) then
                     placed += 1
                 end
 
-                local setScale = prop:FindFirstChild("SetCurrentScale") or prop:WaitForChild("SetCurrentScale", 2)
-                if setScale and type(propData.scale) == "number" then
-                    pcall(function() setScale:InvokeServer(propData.scale) end)
+                -- só espera o remote de escala se a escala for diferente de 1
+                if type(propData.scale) == "number" and math.abs(propData.scale - 1) > 0.001 then
+                    local setScale = prop:WaitForChild("SetCurrentScale", 2)
+                    if setScale then
+                        pcall(function() setScale:InvokeServer(propData.scale) end)
+                    end
                 end
 
                 -- COR: aplica a cor salva
@@ -8364,8 +8436,6 @@ Tab8:AddTextBox({
         currentBuildName = (tostring(Value or ""):gsub("^%s+", ""):gsub("%s+$", ""))
     end
 })
-
-
 
 Dropdown = Tab8:AddDropdown({
     Name = "Construções Salvas",
@@ -8439,6 +8509,7 @@ Tab8:AddButton({
         notify("Sucesso", "Deletado: " .. name)
     end
 })
+
 
 -- ==========================================
 -- ROBÔS SEGUIDORES (REDZ LIB)
@@ -8531,6 +8602,16 @@ end
 local function getRemote(name)
 	local re = ReplicatedStorage:FindFirstChild("RE")
 	return re and re:FindFirstChild(name)
+end
+
+-- remote novo para mover os props
+local function setPropCF(prop, cf)
+	local remotes = ReplicatedStorage:FindFirstChild("Remotes")
+	local remote = remotes and remotes:FindFirstChild("PropEditable_Request")
+	if not remote then return false end
+	return pcall(function()
+		remote:InvokeServer("SetCurrentCFrame", prop, cf)
+	end)
 end
 
 local function eulerCF(x, y, z)
@@ -8832,15 +8913,12 @@ local function pushPose(r, pose)
 	for i, item in ipairs(r.build.items) do
 		local prop = r.props[i]
 		if prop and prop.Parent and not r.busy[i] then
-			local setCF = prop:FindFirstChild("SetCurrentCFrame")
-			if setCF then
-				r.busy[i] = true
-				local cf = root * itemCF(item, pose)
-				task.spawn(function()
-					pcall(function() setCF:InvokeServer(cf) end)
-					r.busy[i] = false
-				end)
-			end
+			r.busy[i] = true
+			local cf = root * itemCF(item, pose)
+			task.spawn(function()
+				setPropCF(prop, cf)
+				r.busy[i] = false
+			end)
 		end
 	end
 end
@@ -8857,9 +8935,8 @@ local function spawnAndCapture(tool, char, hrp)
 
 	local captured
 	local conn = rootWorkspace.DescendantAdded:Connect(function(d)
-		if not captured and d.Name == "SetCurrentCFrame" and d.Parent
-			and (d.Parent.Name == PROP_AG or d.Parent.Name == PROP_MODEL) then
-			captured = d.Parent
+		if not captured and (d.Name == PROP_AG or d.Name == PROP_MODEL) then
+			captured = d
 		end
 	end)
 
@@ -8946,13 +9023,14 @@ local function spawnRobot(name)
 			local prop = spawnAndCapture(tool, char, hrp)
 			if prop then
 				props[i] = prop
-				local setCF = prop:FindFirstChild("SetCurrentCFrame")
-				if setCF and pcall(function() setCF:InvokeServer(root * item.rel) end) then
+				if setPropCF(prop, root * item.rel) then
 					placed += 1
 				end
-				local setScale = prop:FindFirstChild("SetCurrentScale") or prop:WaitForChild("SetCurrentScale", 2)
-				if setScale and type(item.scale) == "number" then
-					pcall(function() setScale:InvokeServer(item.scale) end)
+				if item.scale ~= 1 then
+					local setScale = prop:WaitForChild("SetCurrentScale", 2)
+					if setScale then
+						pcall(function() setScale:InvokeServer(item.scale) end)
+					end
 				end
 			else
 				warn("[Robô] Prop não apareceu:", item.id, item.category)
@@ -9001,8 +9079,11 @@ local function startFollow()
 		local flatDir = dist > 0.01 and to.Unit or r.dir
 		local gap = r.build.gap
 
+		-- só anda se "Robô me segue" estiver ligado
 		-- histerese (ao copiar, anda quase continuamente junto com você)
-		if moving then
+		if not followOn then
+			moving = false
+		elseif moving then
 			if dist <= gap + (copy and 0.3 or 1) then moving = false end
 		elseif dist > gap + (copy and 1.5 or 6) then
 			moving = true
@@ -9094,6 +9175,8 @@ Tab8:AddToggle({
 		syncLoop()
 	end
 })
+
+
 
 end)()
 
@@ -10245,4 +10328,3 @@ TabScript:AddButton({
         loadstring(game:HttpGet("https://rawscripts.net/raw/Brookhaven-RP-BrookHaven-UltraFX-44718"))()
     end
 })
-
